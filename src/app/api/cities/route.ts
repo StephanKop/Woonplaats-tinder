@@ -5,7 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 const WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql";
 
 // Cache all city IDs in memory so we only query Wikidata once
-let cachedCities: { id: string; name: string; province: string; population: number | null; imageUrl: string | null }[] | null = null;
+type CityData = { id: string; name: string; province: string; population: number | null; imageUrl: string | null };
+let cachedCities: CityData[] | null = null;
 let shuffledOrder: number[] | null = null;
 
 const ALL_CITIES_QUERY = `
@@ -40,7 +41,7 @@ async function fetchAllCities() {
   const bindings = data.results?.bindings || [];
 
   const seen = new Set<string>();
-  const cities: typeof cachedCities = [];
+  const cities: CityData[] = [];
 
   for (const b of bindings) {
     const name = b.placeLabel?.value;
