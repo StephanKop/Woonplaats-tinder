@@ -7,13 +7,6 @@ interface CityCardProps {
   city: City;
 }
 
-function descriptionToBullets(description: string): string[] {
-  return description
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 10);
-}
-
 export default function CityCard({ city }: CityCardProps) {
   const formatPopulation = (pop: number | null) => {
     if (!pop) return "Onbekend";
@@ -21,12 +14,12 @@ export default function CityCard({ city }: CityCardProps) {
   };
 
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city.name + ", Nederland")}`;
-  const bullets = city.description ? descriptionToBullets(city.description) : [];
+  const fundaUrl = `https://www.funda.nl/zoeken/koop?selected_area=[%22${encodeURIComponent(city.name.toLowerCase())}%22]&price=%220-450000%22&object_type=[%22house%22]`;
 
   return (
     <div className="absolute w-full h-full rounded-2xl overflow-hidden bg-white shadow-2xl shadow-purple-200/50 select-none border border-purple-100">
       {/* Image */}
-      <div className="relative w-full h-1/2 bg-gradient-to-br from-purple-100 to-pink-100">
+      <div className="relative w-full h-3/4 bg-gradient-to-br from-purple-100 to-pink-100">
         {city.imageUrl ? (
           <Image
             src={city.imageUrl}
@@ -70,13 +63,9 @@ export default function CityCard({ city }: CityCardProps) {
         </div>
       </div>
 
-      {/* Info - scrollable */}
-      <div
-        className="p-4 h-1/2 overflow-y-auto overscroll-contain"
-        onTouchStart={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
-      >
-        <div className="flex gap-2 mb-3 flex-wrap">
+      {/* Info */}
+      <div className="p-3 h-1/4 flex flex-col justify-between">
+        <div className="flex flex-wrap gap-2">
           <div className="bg-gradient-to-r from-purple-50 to-purple-100 text-purple-700 px-3 py-1 rounded-full text-xs font-medium border border-purple-200">
             {formatPopulation(city.population)} inwoners
           </div>
@@ -84,18 +73,24 @@ export default function CityCard({ city }: CityCardProps) {
             {city.province}
           </div>
         </div>
-
-        {bullets.length > 0 && (
-          <ul className="text-gray-600 text-sm leading-relaxed space-y-1.5 mb-3">
-            {bullets.map((bullet, i) => (
-              <li key={i} className="flex gap-2">
-                <span className="text-purple-400 mt-0.5 flex-shrink-0">•</span>
-                <span>{bullet}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-
+        <button
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            window.open(fundaUrl, "_blank", "noopener,noreferrer");
+          }}
+          onTouchEnd={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            window.open(fundaUrl, "_blank", "noopener,noreferrer");
+          }}
+          className="w-full flex items-center justify-center gap-2 bg-[#ff9b21] text-white text-sm font-medium py-2.5 rounded-xl active:bg-[#e88a1a] hover:bg-[#e88a1a] transition-all touch-manipulation cursor-pointer shadow-sm"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
+          </svg>
+          <span className="pointer-events-none">Bekijk op Funda</span>
+        </button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import TinderCard from "react-tinder-card";
 import { City } from "@/lib/types";
 import { getSupabase } from "@/lib/supabase";
@@ -13,80 +13,52 @@ interface API {
   restoreCard(): Promise<void>;
 }
 
-const BATCH_SIZE = 5;
-const PREFETCH_THRESHOLD = 2;
-
 export default function SwipeInterface() {
   const [cities, setCities] = useState<City[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(-1);
   const [loading, setLoading] = useState(true);
-  const [fetching, setFetching] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [gone, setGone] = useState<Set<number>>(new Set());
   const [likedCity, setLikedCity] = useState<string | null>(null);
 
-  const currentIndexRef = useRef(currentIndex);
   const childRefs = useRef<React.RefObject<API>[]>([]);
-  const offsetRef = useRef(0);
 
-  const fetchBatch = useCallback(async () => {
-    if (fetching || !hasMore) return;
-    setFetching(true);
-    try {
-      const res = await fetch(
-        `/api/cities?offset=${offsetRef.current}&limit=${BATCH_SIZE}`
-      );
-      const data = await res.json();
-      if (!data.cities || !Array.isArray(data.cities)) {
-        console.error("API returned unexpected data:", data);
-        return;
-      }
-
-      const newCities: City[] = data.cities;
-      setHasMore(data.hasMore);
-      offsetRef.current += BATCH_SIZE;
-
-      setCities((prev) => {
-        const updated = [...prev, ...newCities];
-        childRefs.current = updated.map(
-          (_, i) =>
-            childRefs.current[i] ||
-            ({ current: null } as unknown as React.RefObject<API>)
-        );
-        if (prev.length === 0) {
-          const newIndex = updated.length - 1;
-          setCurrentIndex(newIndex);
-          currentIndexRef.current = newIndex;
+  useEffect(() => {
+    async function fetchCities() {
+      try {
+        const res = await fetch("/api/cities?limit=100");
+        const data = await res.json();
+        if (!data.cities || !Array.isArray(data.cities)) {
+          console.error("API returned unexpected data:", data);
+          return;
         }
-        return updated;
-      });
-    } catch (error) {
-      console.error("Failed to fetch cities:", error);
-    } finally {
-      setFetching(false);
-      setLoading(false);
+        const loaded: City[] = data.cities;
+        setCities(loaded);
+        childRefs.current = loaded.map(
+          () => ({ current: null } as unknown as React.RefObject<API>)
+        );
+      } catch (error) {
+        console.error("Failed to fetch cities:", error);
+      } finally {
+        setLoading(false);
+      }
     }
-  }, [fetching, hasMore]);
+    fetchCities();
+  }, []);
 
-  useEffect(() => {
-    fetchBatch();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const currentIndex = cities.length
+    ? cities.length - 1 - [...gone].filter((i) => i < cities.length).length
+    : -1;
 
-  useEffect(() => {
-    if (currentIndex >= 0 && currentIndex < PREFETCH_THRESHOLD && hasMore) {
-      fetchBatch();
-    }
-  }, [currentIndex, hasMore, fetchBatch]);
+  // Find the top visible card index
+  const topCardIndex = cities
+    .map((_, i) => i)
+    .reverse()
+    .find((i) => !gone.has(i));
 
-  const updateCurrentIndex = (val: number) => {
-    setCurrentIndex(val);
-    currentIndexRef.current = val;
-  };
+  const canSwipe = topCardIndex !== undefined;
 
-  const canSwipe = currentIndex >= 0;
-
-  const swiped = useCallback(
-    async (direction: string, city: City, index: number) => {
-      updateCurrentIndex(index - 1);
+  const onCardLeftScreen = useCallback(
+    (direction: string, city: City, index: number) => {
+      setGone((prev) => new Set(prev).add(index));
 
       if (direction === "right") {
         setLikedCity(city.name);
@@ -94,32 +66,28 @@ export default function SwipeInterface() {
 
         const supabase = getSupabase();
         if (supabase) {
-          const { error } = await supabase.from("liked_cities").insert({
-            city_id: city.id,
-            city_name: city.name,
-            province: city.province,
-            population: city.population,
-            image_url: city.imageUrl,
-            description: city.description,
-          });
-          if (error) {
-            console.error("Failed to save liked city:", error);
-          }
+          supabase
+            .from("liked_cities")
+            .insert({
+              city_id: city.id,
+              city_name: city.name,
+              province: city.province,
+              population: city.population,
+              image_url: city.imageUrl,
+              description: city.description,
+            })
+            .then(({ error }) => {
+              if (error) console.error("Failed to save liked city:", error);
+            });
         }
       }
     },
     []
   );
 
-  const outOfFrame = (_name: string, idx: number) => {
-    if (currentIndexRef.current >= idx) {
-      childRefs.current[idx]?.current?.restoreCard();
-    }
-  };
-
   const swipe = async (dir: "left" | "right") => {
-    if (canSwipe && currentIndex < cities.length) {
-      await childRefs.current[currentIndex]?.current?.swipe(dir);
+    if (topCardIndex !== undefined) {
+      await childRefs.current[topCardIndex]?.current?.swipe(dir);
     }
   };
 
@@ -187,20 +155,30 @@ export default function SwipeInterface() {
 
       {/* Card container */}
       <div className="relative w-[340px] h-[500px] sm:w-[380px] sm:h-[560px]">
-        {cities.map((city, index) => (
-          <TinderCard
-            ref={childRefs.current[index] as React.Ref<API>}
-            key={city.id}
-            onSwipe={(dir) => swiped(dir, city, index)}
-            onCardLeftScreen={() => outOfFrame(city.name, index)}
-            preventSwipe={["up", "down"]}
-            className="absolute w-full h-full"
-          >
-            <CityCard city={city} />
-          </TinderCard>
-        ))}
+        {cities.map((city, index) => {
+          if (gone.has(index)) return null;
 
-        {!canSwipe && !hasMore && (
+          // Only render top 3 cards for performance
+          const visibleIndices = cities
+            .map((_, i) => i)
+            .filter((i) => !gone.has(i))
+            .slice(-3);
+          if (!visibleIndices.includes(index)) return null;
+
+          return (
+            <TinderCard
+              ref={childRefs.current[index] as React.Ref<API>}
+              key={city.id}
+              onCardLeftScreen={(dir) => onCardLeftScreen(dir, city, index)}
+              preventSwipe={["up", "down"]}
+              className="absolute w-full h-full"
+            >
+              <CityCard city={city} />
+            </TinderCard>
+          );
+        })}
+
+        {!canSwipe && (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center">
               <p className="text-xl font-semibold text-purple-700">
@@ -216,12 +194,6 @@ export default function SwipeInterface() {
                 Opnieuw beginnen
               </button>
             </div>
-          </div>
-        )}
-
-        {fetching && canSwipe && (
-          <div className="absolute bottom-2 left-1/2 -translate-x-1/2">
-            <div className="w-5 h-5 border-2 border-pink-400 border-t-transparent rounded-full animate-spin" />
           </div>
         )}
       </div>

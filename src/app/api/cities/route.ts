@@ -116,14 +116,9 @@ export async function GET(request: NextRequest) {
 
     const batch = available.slice(offset, offset + limit);
 
-    // Fetch Wikipedia descriptions for this batch
-    const descriptions = await Promise.all(
-      batch.map((c) => fetchWikipediaExtract(c.name))
-    );
-
-    const cities: City[] = batch.map((c, i) => ({
+    const cities: City[] = batch.map((c) => ({
       ...c,
-      description: descriptions[i],
+      description: null,
       latitude: null,
       longitude: null,
     }));
