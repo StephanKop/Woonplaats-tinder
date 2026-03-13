@@ -49,19 +49,24 @@ export default function CityCard({ city }: CityCardProps) {
             <h2 className="text-2xl font-bold text-white drop-shadow-md">{city.name}</h2>
             <p className="text-white/80 text-sm">{city.province}</p>
           </div>
-          <a
-            href={mapUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            className="flex items-center gap-1.5 bg-white/20 backdrop-blur-sm text-white text-sm font-medium px-4 py-2.5 rounded-full border border-white/30 active:bg-white/40 hover:bg-white/30 transition-colors touch-manipulation"
+          <button
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              window.open(mapUrl, "_blank", "noopener,noreferrer");
+            }}
+            onTouchEnd={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              window.open(mapUrl, "_blank", "noopener,noreferrer");
+            }}
+            className="relative z-10 flex items-center gap-1.5 bg-white/20 backdrop-blur-sm text-white text-sm font-medium px-4 py-2.5 rounded-full border border-white/30 active:bg-white/40 hover:bg-white/30 transition-colors touch-manipulation cursor-pointer"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 pointer-events-none" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
             </svg>
-            Kaart
-          </a>
+            <span className="pointer-events-none">Kaart</span>
+          </button>
         </div>
       </div>
 
